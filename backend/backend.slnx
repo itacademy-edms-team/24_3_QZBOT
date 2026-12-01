@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Application/Application.csproj" />
+  </Folder>
   <Project Path="Backend.csproj" />
   <Project Path="src/Model/Model.csproj" />
 </Solution>
