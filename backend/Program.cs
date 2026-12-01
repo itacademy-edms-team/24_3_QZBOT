@@ -1,6 +1,8 @@
 using Backend.Data;
 using Backend.Middleware;
 using Backend.Models;
+using Backend.Application.Cases;
+using Backend.Storage.Cases;
 using Backend.Services;
 using Backend.Storage;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -18,6 +20,8 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<ICourtCaseStore, EfCourtCaseStore>();
+builder.Services.AddScoped<CourtCaseService>();
 builder.Services.AddSingleton<RequestLogQueue>();
 builder.Services.AddHostedService<RequestLogWriter>();
 builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();

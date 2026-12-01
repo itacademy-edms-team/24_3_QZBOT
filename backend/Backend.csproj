@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Remove="src/**/*.cs" />
+    <ProjectReference Include="src/Application/Application.csproj" />
     <ProjectReference Include="src/Model/Model.csproj" />
   </ItemGroup>
 
@@ -21,6 +22,10 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="src\Storage\Storage.csproj" />
   </ItemGroup>
 
 </Project>

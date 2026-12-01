@@ -25,7 +25,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         {
             entity.Property(item => item.Title).HasMaxLength(255);
             entity.HasIndex(item => new { item.OwnerId, item.CreatedAt });
-            entity.HasOne(item => item.Owner)
+            entity.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(item => item.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -57,7 +57,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.Property(document => document.Sha256).HasMaxLength(64).IsRequired();
             entity.Property(document => document.UploadedAt).IsRequired();
 
-            entity.HasOne(document => document.Owner)
+            entity.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(document => document.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
