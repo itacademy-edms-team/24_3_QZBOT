@@ -1,4 +1,4 @@
-namespace Backend.Storage;
+namespace Backend.Application.Documents;
 
 public interface IFileStorageService
 {

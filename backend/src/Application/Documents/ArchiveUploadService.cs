@@ -1,21 +1,23 @@
 using System.IO.Compression;
-using Backend.Contracts;
 using Backend.Models;
 
-namespace Backend.Services;
+namespace Backend.Application.Documents;
 
 public sealed class ArchiveUploadService(DocumentService documents, DocumentFormatValidator formats)
 {
     private const int MaxArchiveEntries = 20;
     private const long MaxExpandedBytes = 100L * 1024 * 1024;
 
-    public async Task<(ArchiveUploadResponse? Result, string? Error)> UploadAsync(
-        string ownerId, IFormFile file, string? note, CancellationToken cancellationToken)
+    public async Task<(ArchiveUploadResult? Result, string? Error)> UploadAsync(
+        string ownerId, string fileName, long length, Stream source, string? note, CancellationToken cancellationToken)
     {
-        await using var source = file.OpenReadStream();
-        using var archiveBuffer = new MemoryStream((int)file.Length);
+        if (length is <= 0 or > DocumentFormatValidator.MaxAudioBytes ||
+            !string.Equals(Path.GetExtension(fileName), ".zip", StringComparison.OrdinalIgnoreCase))
+            return (null, "Select a ZIP archive up to 25 MB.");
+
+        using var archiveBuffer = new MemoryStream((int)length);
         await source.CopyToAsync(archiveBuffer, cancellationToken);
-        if (archiveBuffer.Length != file.Length || archiveBuffer.Length > DocumentFormatValidator.MaxAudioBytes)
+        if (archiveBuffer.Length != length || archiveBuffer.Length > DocumentFormatValidator.MaxAudioBytes)
             return (null, "Invalid archive size.");
 
         try
@@ -24,7 +26,7 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
             using var archive = new ZipArchive(archiveBuffer, ZipArchiveMode.Read, leaveOpen: true);
             if (archive.Entries.Count is < 1 or > MaxArchiveEntries)
                 return (null, "ZIP must contain 1 to 20 entries.");
-            return (await ProcessEntriesAsync(ownerId, archive, note, cancellationToken), null);
+            return (await ProcessEntriesAsync(ownerId, archive, note?.Trim(), cancellationToken), null);
         }
         catch (InvalidDataException)
         {
@@ -32,10 +34,10 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
         }
     }
 
-    private async Task<ArchiveUploadResponse> ProcessEntriesAsync(
+    private async Task<ArchiveUploadResult> ProcessEntriesAsync(
         string ownerId, ZipArchive archive, string? note, CancellationToken cancellationToken)
     {
-        var result = new ArchiveUploadResponse();
+        var result = new ArchiveUploadResult();
         var upload = string.IsNullOrEmpty(note) ? null : new ArchiveUpload { Note = note };
         long expandedBytes = 0;
         foreach (var entry in archive.Entries)
@@ -104,6 +106,6 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
         }
     }
 
-    private static void Reject(ArchiveUploadResponse result, string name, string reason) =>
-        result.Rejected.Add(new RejectedArchiveFile { FileName = name, Reason = reason });
+    private static void Reject(ArchiveUploadResult result, string name, string reason) =>
+        result.Rejected.Add(new ArchiveRejection(name, reason));
 }

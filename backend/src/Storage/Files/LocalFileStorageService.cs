@@ -1,3 +1,7 @@
+using Backend.Application.Documents;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+
 namespace Backend.Storage;
 
 public sealed class LocalFileStorageService : IFileStorageService

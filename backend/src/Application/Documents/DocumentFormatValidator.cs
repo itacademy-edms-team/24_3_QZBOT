@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace Backend.Services;
+namespace Backend.Application.Documents;
 
 public sealed class DocumentFormatValidator
 {

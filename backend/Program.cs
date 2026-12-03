@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Backend.Application.Documents;
+using Backend.Storage.Documents;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +30,8 @@ builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddSingleton<DocumentFormatValidator>();
 builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<ArchiveUploadService>();
+builder.Services.AddScoped<IDocumentStore, EfDocumentStore>();
+builder.Services.AddScoped<DocumentQueryService>();
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;

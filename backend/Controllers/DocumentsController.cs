@@ -2,9 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using Backend.Models;
 using System.Security.Claims;
 using Backend.Contracts;
-using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Backend.Application.Documents;
 
 namespace Backend.Controllers;
 
@@ -12,15 +12,23 @@ namespace Backend.Controllers;
 [Authorize]
 [Route("api/documents")]
 public sealed class DocumentsController(
-    DocumentService documents, DocumentFormatValidator formats, ArchiveUploadService archives) : ControllerBase
+    DocumentService documents,
+    ArchiveUploadService archives,
+    DocumentQueryService documentQueries) : ControllerBase
 {
     private const int MaxRequestBytes = 27 * 1024 * 1024;
 
     [HttpGet]
-    public async Task<ActionResult<List<DocumentResponse>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<List<DocumentResponse>>> List(
+        CancellationToken cancellationToken)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return string.IsNullOrEmpty(ownerId) ? Unauthorized() : await documents.ListAsync(ownerId, cancellationToken);
+        if (string.IsNullOrEmpty(ownerId))
+            return Unauthorized();
+
+        var items = await documentQueries.ListAsync(ownerId, cancellationToken);
+
+        return items.Select(ToResponse).ToList();
     }
 
     [HttpGet("{id:guid}")]
@@ -28,7 +36,9 @@ public sealed class DocumentsController(
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
-        return await documents.GetAsync(ownerId, id, cancellationToken) is { } document ? document : NotFound();
+
+        var document = await documentQueries.GetAsync(ownerId, id, cancellationToken);
+        return document is null ? NotFound() : ToResponse(document);
     }
 
     [HttpGet("{id:guid}/download")]
@@ -63,26 +73,15 @@ public sealed class DocumentsController(
         if (file is null || file.Length <= 0)
             return BadRequest(new { error = "Select a non-empty PDF, DOCX, JPEG, PNG, MP3, WAV or M4A file." });
 
-        var originalName = DocumentFormatValidator.FileName(file.FileName);
-        if (string.IsNullOrWhiteSpace(originalName) || originalName.Length > 255)
-            return BadRequest(new { error = "Invalid file name." });
-        var extension = Path.GetExtension(originalName).ToLowerInvariant();
-        if (!formats.IsAllowed(extension))
-            return BadRequest(new { error = "Only PDF, DOCX, JPEG, PNG, MP3, WAV and M4A files are supported." });
-        var maxFileBytes = formats.MaxBytes(extension);
-        if (file.Length > maxFileBytes)
-            return BadRequest(new { error = $"File exceeds the {maxFileBytes / 1024 / 1024} MB limit." });
-
-        await using var input = file.OpenReadStream();
-        using var buffer = new MemoryStream((int)file.Length);
-        await input.CopyToAsync(buffer, cancellationToken);
-        if (buffer.Length != file.Length || buffer.Length > maxFileBytes || !formats.HasExpectedFormat(buffer, extension))
-            return BadRequest(new { error = "File content does not match its extension." });
-
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
-        return StatusCode(StatusCodes.Status201Created,
-            await documents.SaveAsync(ownerId, originalName, extension, buffer, cancellationToken, note: note?.Trim()));
+
+        await using var input = file.OpenReadStream();
+        var (document, error) = await documents.UploadAsync(
+            ownerId, file.FileName, file.Length, input, note, cancellationToken);
+        return document is null
+            ? BadRequest(new { error })
+            : StatusCode(StatusCodes.Status201Created, ToResponse(document));
     }
 
     [HttpPost("archive")]
@@ -91,14 +90,39 @@ public sealed class DocumentsController(
     public async Task<IActionResult> UploadArchive([FromForm] IFormFile? file,
         [FromForm, StringLength(Document.MaxNoteLength)] string? note, CancellationToken cancellationToken)
     {
-        if (file is null || file.Length is <= 0 or > DocumentFormatValidator.MaxAudioBytes ||
-            !string.Equals(Path.GetExtension(file.FileName), ".zip", StringComparison.OrdinalIgnoreCase))
+        if (file is null)
             return BadRequest(new { error = "Select a ZIP archive up to 25 MB." });
 
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var (result, error) = await archives.UploadAsync(ownerId, file, note?.Trim(), cancellationToken);
-        return error is null ? Ok(result) : BadRequest(new { error });
+        await using var input = file.OpenReadStream();
+        var (result, error) = await archives.UploadAsync(
+            ownerId, file.FileName, file.Length, input, note, cancellationToken);
+        if (result is null) return BadRequest(new { error });
+
+        return Ok(new ArchiveUploadResponse
+        {
+            Uploaded = result.Uploaded.Select(ToResponse).ToList(),
+            Rejected = result.Rejected.Select(item => new RejectedArchiveFile
+            {
+                FileName = item.FileName,
+                Reason = item.Reason
+            }).ToList()
+        });
     }
+
+    private static DocumentResponse ToResponse(DocumentMetadata document) =>
+        new DocumentResponse
+        {
+            Id = document.Id,
+            CaseId = document.CaseId,
+            Note = document.Note,
+            ArchiveUploadId = document.ArchiveUploadId,
+            OriginalFileName = document.OriginalFileName,
+            ContentType = document.ContentType,
+            SizeBytes = document.SizeBytes,
+            Sha256 = document.Sha256,
+            UploadedAt = document.UploadedAt
+        };
 }

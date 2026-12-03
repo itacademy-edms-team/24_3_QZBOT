@@ -1,58 +1,19 @@
 using System.Security.Cryptography;
-using Backend.Contracts;
-using Backend.Data;
 using Backend.Models;
-using Backend.Storage;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
-namespace Backend.Services;
+namespace Backend.Application.Documents;
 
 public enum DeleteDocumentResult { Deleted, NotFound, StorageError }
 
 public sealed class DocumentService(
-    ApplicationDbContext db, IFileStorageService storage, DocumentFormatValidator formats,
+    IDocumentStore store, IFileStorageService storage, DocumentFormatValidator formats,
     ILogger<DocumentService> logger)
 {
-    public Task<List<DocumentResponse>> ListAsync(string ownerId, CancellationToken cancellationToken) =>
-        db.Documents.AsNoTracking()
-            .Where(document => document.OwnerId == ownerId)
-            .OrderByDescending(document => document.UploadedAt)
-            .Select(document => new DocumentResponse
-            {
-                Id = document.Id,
-                Note = document.Note ?? (document.ArchiveUpload == null ? null : document.ArchiveUpload.Note),
-                ArchiveUploadId = document.ArchiveUploadId,
-                CaseId = document.CaseId,
-                OriginalFileName = document.OriginalFileName,
-                ContentType = document.ContentType,
-                SizeBytes = document.SizeBytes,
-                Sha256 = document.Sha256,
-                UploadedAt = document.UploadedAt
-            })
-            .ToListAsync(cancellationToken);
-
-    public Task<DocumentResponse?> GetAsync(string ownerId, Guid id, CancellationToken cancellationToken) =>
-        db.Documents.AsNoTracking()
-            .Where(document => document.Id == id && document.OwnerId == ownerId)
-            .Select(document => new DocumentResponse
-            {
-                Id = document.Id,
-                Note = document.Note ?? (document.ArchiveUpload == null ? null : document.ArchiveUpload.Note),
-                ArchiveUploadId = document.ArchiveUploadId,
-                CaseId = document.CaseId,
-                OriginalFileName = document.OriginalFileName,
-                ContentType = document.ContentType,
-                SizeBytes = document.SizeBytes,
-                Sha256 = document.Sha256,
-                UploadedAt = document.UploadedAt
-            })
-            .SingleOrDefaultAsync(cancellationToken);
-
     public async Task<(Stream Stream, string ContentType, string FileName)?> OpenDownloadAsync(
         string ownerId, Guid id, CancellationToken cancellationToken)
     {
-        var document = await db.Documents.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.Id == id && item.OwnerId == ownerId, cancellationToken);
+        var document = await store.FindAsync(ownerId, id, cancellationToken);
         if (document is null) return null;
         try
         {
@@ -67,8 +28,7 @@ public sealed class DocumentService(
 
     public async Task<DeleteDocumentResult> DeleteAsync(string ownerId, Guid id, CancellationToken cancellationToken)
     {
-        var document = await db.Documents
-            .SingleOrDefaultAsync(item => item.Id == id && item.OwnerId == ownerId, cancellationToken);
+        var document = await store.FindAsync(ownerId, id, cancellationToken);
         if (document is null) return DeleteDocumentResult.NotFound;
         try
         {
@@ -81,12 +41,38 @@ public sealed class DocumentService(
             logger.LogError(exception, "Could not remove stored file for document {DocumentId}", id);
             return DeleteDocumentResult.StorageError;
         }
-        db.Documents.Remove(document);
-        await db.SaveChangesAsync(cancellationToken);
+        await store.RemoveAsync(document, cancellationToken);
         return DeleteDocumentResult.Deleted;
     }
 
-    public async Task<DocumentResponse> SaveAsync(
+    public async Task<(DocumentMetadata? Document, string? Error)> UploadAsync(
+        string ownerId, string fileName, long length, Stream input, string? note,
+        CancellationToken cancellationToken)
+    {
+        if (length <= 0)
+            return (null, "Select a non-empty PDF, DOCX, JPEG, PNG, MP3, WAV or M4A file.");
+
+        var originalName = DocumentFormatValidator.FileName(fileName);
+        if (string.IsNullOrWhiteSpace(originalName) || originalName.Length > 255)
+            return (null, "Invalid file name.");
+
+        var extension = Path.GetExtension(originalName).ToLowerInvariant();
+        if (!formats.IsAllowed(extension))
+            return (null, "Only PDF, DOCX, JPEG, PNG, MP3, WAV and M4A files are supported.");
+
+        var maxFileBytes = formats.MaxBytes(extension);
+        if (length > maxFileBytes)
+            return (null, $"File exceeds the {maxFileBytes / 1024 / 1024} MB limit.");
+
+        using var buffer = new MemoryStream((int)length);
+        await input.CopyToAsync(buffer, cancellationToken);
+        if (buffer.Length != length || buffer.Length > maxFileBytes || !formats.HasExpectedFormat(buffer, extension))
+            return (null, "File content does not match its extension.");
+
+        return (await SaveAsync(ownerId, originalName, extension, buffer, cancellationToken, note?.Trim()), null);
+    }
+
+    internal async Task<DocumentMetadata> SaveAsync(
         string ownerId, string originalName, string extension, MemoryStream buffer,
         CancellationToken cancellationToken, string? note = null, ArchiveUpload? archiveUpload = null)
     {
@@ -107,8 +93,7 @@ public sealed class DocumentService(
         document.StorageKey = await storage.SaveAsync(buffer, cancellationToken);
         try
         {
-            db.Documents.Add(document);
-            await db.SaveChangesAsync(cancellationToken);
+            await store.AddAsync(document, cancellationToken);
         }
         catch
         {
@@ -116,7 +101,7 @@ public sealed class DocumentService(
             throw;
         }
 
-        return new DocumentResponse
+        return new DocumentMetadata
         {
             Id = document.Id,
             Note = document.Note ?? archiveUpload?.Note,
