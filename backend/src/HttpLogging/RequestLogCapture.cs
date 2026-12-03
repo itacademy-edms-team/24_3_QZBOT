@@ -1,8 +1,9 @@
+using Microsoft.AspNetCore.Http;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
 
-namespace Backend.Middleware;
+namespace Backend.HttpLogging;
 
 internal sealed class RequestLogCapture
 {

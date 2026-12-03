@@ -1,9 +1,9 @@
 using Backend.Data;
-using Backend.Middleware;
+using Backend.HttpLogging;
+using Backend.Storage.Logging;
 using Backend.Models;
 using Backend.Application.Cases;
 using Backend.Storage.Cases;
-using Backend.Services;
 using Backend.Storage;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -24,8 +24,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<ICourtCaseStore, EfCourtCaseStore>();
 builder.Services.AddScoped<CourtCaseService>();
-builder.Services.AddSingleton<RequestLogQueue>();
-builder.Services.AddHostedService<RequestLogWriter>();
+builder.Services.AddHttpRequestLogging<EfHttpRequestLogStore>();
 builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddSingleton<DocumentFormatValidator>();
 builder.Services.AddScoped<DocumentService>();
@@ -88,7 +87,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
-app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseHttpRequestLogging();
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 

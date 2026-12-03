@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Remove="src/**/*.cs" />
+    <ProjectReference Include="src/HttpLogging/HttpLogging.csproj" />
     <ProjectReference Include="src/Application/Application.csproj" />
     <ProjectReference Include="src/Model/Model.csproj" />
   </ItemGroup>

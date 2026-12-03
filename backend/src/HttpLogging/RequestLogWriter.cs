@@ -1,8 +1,10 @@
-using Backend.Data;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace Backend.Services;
+namespace Backend.HttpLogging;
 
-public sealed class RequestLogWriter(
+internal sealed class RequestLogWriter(
     RequestLogQueue queue, IServiceScopeFactory scopeFactory, ILogger<RequestLogWriter> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -12,12 +14,11 @@ public sealed class RequestLogWriter(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                db.HttpRequestLogs.Add(entry);
+                var store = scope.ServiceProvider.GetRequiredService<IHttpRequestLogStore>();
 
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                await db.SaveChangesAsync(timeout.Token);
+                await store.WriteAsync(entry, timeout.Token);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

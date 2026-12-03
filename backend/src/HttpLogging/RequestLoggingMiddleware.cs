@@ -1,11 +1,12 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Security.Claims;
-using Backend.Models;
-using Backend.Services;
 
-namespace Backend.Middleware;
+namespace Backend.HttpLogging;
 
-public sealed class RequestLoggingMiddleware(
+internal sealed class RequestLoggingMiddleware(
     RequestDelegate next, RequestLogQueue queue, ILogger<RequestLoggingMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
@@ -31,7 +32,7 @@ public sealed class RequestLoggingMiddleware(
                 ? StatusCodes.Status500InternalServerError
                 : context.Response.StatusCode;
 
-            var entry = new HttpRequestLog
+            var entry = new RequestLogEntry
             {
                 StartedAtUtc = startedAtUtc,
                 Method = Limit(context.Request.Method, 32)!,
