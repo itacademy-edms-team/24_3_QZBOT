@@ -1,3 +1,9 @@
 <Solution>
-  <Project Path="Backend.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/Application/Application.csproj" />
+    <Project Path="src/Host/Host.csproj" />
+    <Project Path="src/HttpLogging/HttpLogging.csproj" />
+    <Project Path="src/Model/Model.csproj" />
+    <Project Path="src/Storage/Storage.csproj" />
+  </Folder>
 </Solution>
