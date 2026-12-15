@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import DocumentsPage from './documents/DocumentsPage'
 import CaseDetails from './cases/CaseDetails'
-import { createCase, listCases, type CourtCase } from './cases/api'
+import { createCase, listCases, type CourtCase, type CourtCaseStatus } from './cases/api'
 
 type Page = 'overview' | 'cases' | 'documents' | 'analysis'
 const navigation: { id: Page; icon: string; title: string }[] = [
@@ -62,6 +62,11 @@ function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => v
     }
   }
 
+  function updateCaseStatus(caseId: string, status: CourtCaseStatus) {
+    setCases(current => current.map(item => item.id === caseId ? { ...item, status } : item))
+    setSelected(current => current?.id === caseId ? { ...current, status } : current)
+  }
+
   function caseCards(items: CourtCase[]) {
     if (loading) return <p role="status">Загружаем дела…</p>
     if (!items.length) return <p>{query ? 'Дела не найдены.' : 'Дел пока нет.'}</p>
@@ -73,7 +78,10 @@ function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => v
       }}>
         <div className="card-top"><span className="case-icon">▤</span><span>↗</span></div>
         <h3>{item.title}</h3>
-        <div className="card-footer"><span>{new Date(item.createdAt).toLocaleDateString('ru-RU')}</span></div>
+        <div className="card-footer">
+          <span>{new Date(item.createdAt).toLocaleDateString('ru-RU')}</span>
+          <span className="status case-status">{item.status.name}</span>
+        </div>
       </button>
     ))}</div>
   }
@@ -106,7 +114,7 @@ function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => v
         {caseCards(cases.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())))}
       </>}
       {page === 'cases' && selected && <CaseDetails key={selected.id} item={selected}
-        onBack={() => goTo('cases')} onFiles={() => goTo('documents')} />}
+        onBack={() => goTo('cases')} onFiles={() => goTo('documents')} onStatusChange={updateCaseStatus} />}
       {page === 'documents' && <DocumentsPage />}
       {page === 'analysis' && <><div className="heading"><div><div className="eyebrow">РАБОЧАЯ ОБЛАСТЬ</div><h1>Анализ документа</h1><p>Предварительный макет будущего просмотра результатов проверки.</p></div><span className="status gray">Функция в разработке</span></div><div className="analysis-grid"><section className="panel"><div className="panel-head"><b>Исходный документ</b><small>Предпросмотр появится позже</small></div><div className="empty"><span>▤</span><h3>Документ не выбран</h3><p>После загрузки здесь будет доступен проект судебного акта.</p><button className="outline" onClick={() => goTo('documents')}>Перейти к документам</button></div></section><section className="panel"><div className="panel-head"><b>Результаты проверки</b><span className="status gray">Нет анализа</span></div><div className="empty"><span>✧</span><h3>Здесь появятся замечания</h3><p>После подключения отдельного ИИ-сервиса появятся извлеченные поля, основания и фрагменты документа. Выводы проверяет человек.</p><div className="steps"><div>01 Извлеченные сведения</div><div>02 Вопросы для проверки</div><div>03 Источники и версии</div></div></div></section></div></>}
     </main></div>

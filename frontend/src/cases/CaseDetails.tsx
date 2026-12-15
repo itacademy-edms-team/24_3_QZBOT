@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { downloadDocument, listDocuments, type DocumentItem } from '../documents/api'
-import { changeCaseDocument, listCaseDocuments, type CourtCase } from './api'
+import { changeCaseDocument, listCaseDocuments, type CourtCase, type CourtCaseStatus } from './api'
+import CaseStatusPanel from './CaseStatusPanel'
 
-export default function CaseDetails({ item, onBack, onFiles }: {
+export default function CaseDetails({ item, onBack, onFiles, onStatusChange }: {
   item: CourtCase; onBack: () => void; onFiles: () => void
+  onStatusChange: (caseId: string, status: CourtCaseStatus) => void
 }) {
   const [documents, setDocuments] = useState<DocumentItem[]>([])
   const [available, setAvailable] = useState<DocumentItem[]>([])
@@ -48,6 +50,7 @@ export default function CaseDetails({ item, onBack, onFiles }: {
       <div><h1>{item.title}</h1><p>Создано {new Date(item.createdAt).toLocaleDateString('ru-RU')}</p></div>
       <button className="outline" onClick={onFiles}>Перейти к загрузке файлов</button>
     </div>
+    <CaseStatusPanel item={item} onStatusChange={onStatusChange} />
     <section className="panel case-documents">
       <h2>Документы дела</h2>
       {error && <p role="alert" className="document-error">{error}</p>}
