@@ -4,7 +4,7 @@ namespace Backend.Application.Cases;
 
 public sealed class CourtCaseService(ICourtCaseStore store)
 {
-    public async Task<CourtCase> CreateAsync(string ownerId, string title, CancellationToken cancellationToken)
+    public async Task<CourtCaseSummary> CreateAsync(string ownerId, string title, CancellationToken cancellationToken)
     {
         var courtCase = new CourtCase
         {
@@ -14,14 +14,24 @@ public sealed class CourtCaseService(ICourtCaseStore store)
         };
 
         await store.AddAsync(courtCase, cancellationToken);
-        return courtCase;
+        return new CourtCaseSummary
+        {
+            Id = courtCase.Id,
+            Title = courtCase.Title,
+            CreatedAt = courtCase.CreatedAt,
+            StatusId = courtCase.StatusId,
+            StatusName = CourtCaseStatus.InProgressName
+        };
     }
 
-    public Task<List<CourtCase>> ListAsync(string ownerId, CancellationToken cancellationToken) =>
+    public Task<List<CourtCaseSummary>> ListAsync(string ownerId, CancellationToken cancellationToken) =>
         store.ListAsync(ownerId, cancellationToken);
 
-    public Task<CourtCase?> GetByIdAsync(string ownerId, Guid caseId, CancellationToken cancellationToken) =>
+    public Task<CourtCaseSummary?> GetByIdAsync(string ownerId, Guid caseId, CancellationToken cancellationToken) =>
         store.GetByIdAsync(ownerId, caseId, cancellationToken);
+
+    public Task<bool> SetStatusAsync(string ownerId, Guid caseId, Guid statusId, CancellationToken cancellationToken) =>
+        store.SetStatusAsync(ownerId, caseId, statusId, cancellationToken);
 
     public Task<List<CaseDocument>?> ListDocumentsAsync(string ownerId, Guid caseId, CancellationToken cancellationToken) =>
         store.ListDocumentsAsync(ownerId, caseId, cancellationToken);

@@ -24,10 +24,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         var courtCase = await courtCaseService.CreateAsync(
             ownerId, request.Title, cancellationToken);
 
-        var response = new CourtCaseResponse(
-            courtCase.Id, courtCase.Title, courtCase.CreatedAt);
-
-        return Created($"/{BaseRoute}/{courtCase.Id}", response);
+        return Created($"/{BaseRoute}/{courtCase.Id}", ToResponse(courtCase));
     }
 
     [HttpGet]
@@ -37,9 +34,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
         var courtCases = await courtCaseService.ListAsync(ownerId, cancellationToken);
-        return courtCases
-            .Select(item => new CourtCaseResponse(item.Id, item.Title, item.CreatedAt))
-            .ToList();
+        return courtCases.Select(ToResponse).ToList();
     }
 
     [HttpGet("{id:guid}")]
@@ -50,9 +45,20 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
 
         var courtCase = await courtCaseService.GetByIdAsync(ownerId, id, cancellationToken);
 
-        return courtCase is null
-            ? NotFound()
-            : new CourtCaseResponse(courtCase.Id, courtCase.Title, courtCase.CreatedAt);
+        return courtCase is null ? NotFound() : ToResponse(courtCase);
+    }
+
+    [HttpPut("{id:guid}/status")]
+    public async Task<IActionResult> SetStatus(
+        Guid id, SetCourtCaseStatusRequest request, CancellationToken cancellationToken)
+    {
+        var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
+        if (request.StatusId == Guid.Empty)
+            return BadRequest(new { error = "A status ID is required." });
+
+        var updated = await courtCaseService.SetStatusAsync(ownerId, id, request.StatusId, cancellationToken);
+        return updated ? NoContent() : NotFound();
     }
 
     [HttpGet("{id:guid}/documents")]
@@ -114,4 +120,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
 
         return detached ? NoContent() : NotFound();
     }
+
+    private static CourtCaseResponse ToResponse(CourtCaseSummary item) =>
+        new(item.Id, item.Title, item.CreatedAt, new CourtCaseStatusResponse(item.StatusId, item.StatusName));
 }
