@@ -9,7 +9,8 @@ public sealed class CourtCaseService(ICourtCaseStore store)
         var courtCase = new CourtCase
         {
             OwnerId = ownerId,
-            Title = title.Trim()
+            Title = title.Trim(),
+            StatusId = CourtCaseStatus.InProgressId
         };
 
         await store.AddAsync(courtCase, cancellationToken);

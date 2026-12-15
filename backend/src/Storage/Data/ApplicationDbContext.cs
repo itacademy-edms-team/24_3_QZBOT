@@ -10,6 +10,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<CourtCase> CourtCases => Set<CourtCase>();
     public DbSet<HttpRequestLog> HttpRequestLogs => Set<HttpRequestLog>();
+    public DbSet<CourtCaseStatus> CourtCaseStatuses => Set<CourtCaseStatus>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -28,6 +29,11 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(item => item.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<CourtCaseStatus>()
+                .WithMany()
+                .HasForeignKey(item => item.StatusId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -70,6 +76,35 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
                 .HasForeignKey(document => document.CaseId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table => table.HasCheckConstraint("CK_Documents_SizeBytes", "[SizeBytes] > 0"));
+        });
+
+        builder.Entity<CourtCaseStatus>(entity =>
+        {
+            entity.Property(status => status.Name).HasMaxLength(CourtCaseStatus.MaxNameLength);
+            entity.Property(status => status.NormalizedName).HasMaxLength(CourtCaseStatus.MaxNameLength);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(status => status.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(status => new { status.OwnerId, status.NormalizedName })
+                .IsUnique()
+                .HasFilter("[OwnerId] IS NOT NULL");
+
+            entity.HasData(
+                new CourtCaseStatus
+                {
+                    Id = CourtCaseStatus.InProgressId,
+                    Name = CourtCaseStatus.InProgressName,
+                    NormalizedName = CourtCaseStatus.InProgressName.ToUpperInvariant()
+                },
+                new CourtCaseStatus
+                {
+                    Id = CourtCaseStatus.CompletedId,
+                    Name = CourtCaseStatus.CompletedName,
+                    NormalizedName = CourtCaseStatus.CompletedName.ToUpperInvariant()
+                });
         });
     }
 }

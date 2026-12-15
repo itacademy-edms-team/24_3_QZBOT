@@ -11,4 +11,6 @@ public sealed class CourtCase
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public ICollection<Document> Documents { get; } = new List<Document>();
+
+    public Guid StatusId { get; set; }
 }
