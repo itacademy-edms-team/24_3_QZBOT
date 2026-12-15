@@ -10,7 +10,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Backend.Application.Documents;
+using Backend.Application.Statuses;
 using Backend.Storage.Documents;
+using Backend.Storage.Statuses;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +26,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<ICourtCaseStore, EfCourtCaseStore>();
 builder.Services.AddScoped<CourtCaseService>();
+builder.Services.AddScoped<ICourtCaseStatusStore, EfCourtCaseStatusStore>();
+builder.Services.AddScoped<CourtCaseStatusService>();
 builder.Services.AddHttpRequestLogging<EfHttpRequestLogStore>();
 builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddSingleton<DocumentFormatValidator>();
