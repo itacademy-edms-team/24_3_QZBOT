@@ -3,7 +3,7 @@ using Backend.Models;
 namespace Backend.Application.Cases
 {
 
-    public interface ICourtCaseStore
+    public interface ICourtCaseRepository
     {
         Task AddAsync(CourtCase courtCase, CancellationToken cancel);
         Task<List<CourtCaseSummary>> ListAsync(string ownerId, CancellationToken cancel);

@@ -10,7 +10,7 @@ namespace Backend.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class CasesController(ICourtCaseStore store) : ControllerBase
+public sealed class CasesController(ICourtCaseRepository repository) : ControllerBase
 {
     private const string BaseRoute = "api/cases";
 
@@ -23,7 +23,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
         var courtCase = new CourtCase(ownerId, request.Title);
-        await store.AddAsync(courtCase, cancel);
+        await repository.AddAsync(courtCase, cancel);
 
         var response = new CourtCaseResponse(courtCase.Id, courtCase.Title, courtCase.CreatedAt,
             new CourtCaseStatusResponse(courtCase.StatusId, CourtCaseStatus.InProgressName));
@@ -36,7 +36,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCases = await store.ListAsync(ownerId, cancel);
+        var courtCases = await repository.ListAsync(ownerId, cancel);
         return courtCases.Select(ToResponse).ToList();
     }
 
@@ -46,7 +46,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCase = await store.GetByIdAsync(ownerId, id, cancel);
+        var courtCase = await repository.GetByIdAsync(ownerId, id, cancel);
 
         return courtCase is null ? NotFound() : ToResponse(courtCase);
     }
@@ -60,7 +60,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         if (request.StatusId == Guid.Empty)
             return BadRequest(new { error = "A status ID is required." });
 
-        var updated = await store.SetStatusAsync(ownerId, id, request.StatusId, cancel);
+        var updated = await repository.SetStatusAsync(ownerId, id, request.StatusId, cancel);
         return updated ? NoContent() : NotFound();
     }
 
@@ -70,7 +70,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var documents = await store.ListDocumentsAsync(
+        var documents = await repository.ListDocumentsAsync(
             ownerId, id, cancel);
 
         if (documents is null)
@@ -98,7 +98,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var result = await store.AttachDocumentAsync(
+        var result = await repository.AttachDocumentAsync(
             ownerId, id, documentId, cancel);
 
         return result switch
@@ -118,7 +118,7 @@ public sealed class CasesController(ICourtCaseStore store) : ControllerBase
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var detached = await store.DetachDocumentAsync(
+        var detached = await repository.DetachDocumentAsync(
             ownerId, id, documentId, cancel);
 
         return detached ? NoContent() : NotFound();

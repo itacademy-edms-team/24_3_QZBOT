@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Storage.Cases;
 
-public sealed class EfCourtCaseStore(ApplicationDbContext db) : ICourtCaseStore
+public sealed class EfCourtCaseRepository(ApplicationDbContext db) : ICourtCaseRepository
 {
     public async Task AddAsync(
         CourtCase courtCase,

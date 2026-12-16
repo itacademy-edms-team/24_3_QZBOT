@@ -24,7 +24,7 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
-builder.Services.AddScoped<ICourtCaseStore, EfCourtCaseStore>();
+builder.Services.AddScoped<ICourtCaseRepository, EfCourtCaseRepository>();
 builder.Services.AddScoped<ICourtCaseStatusStore, EfCourtCaseStatusStore>();
 builder.Services.AddScoped<CourtCaseStatusService>();
 builder.Services.AddHttpRequestLogging<EfHttpRequestLogStore>();
