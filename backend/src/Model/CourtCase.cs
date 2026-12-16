@@ -2,11 +2,20 @@ namespace Backend.Models;
 
 public sealed class CourtCase
 {
+    private CourtCase() { }
+
+    public CourtCase(string ownerId, string title)
+    {
+        OwnerId = ownerId;
+        Title = title.Trim();
+        StatusId = CourtCaseStatus.InProgressId;
+    }
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    public required string OwnerId { get; set; }
+    public string OwnerId { get; private set; } = null!;
 
-    public required string Title { get; set; }
+    public string Title { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 

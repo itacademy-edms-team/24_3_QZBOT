@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Backend.Contracts;
+using Backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Backend.Application.Cases;
@@ -9,7 +10,7 @@ namespace Backend.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class CasesController(CourtCaseService courtCaseService) : ControllerBase
+public sealed class CasesController(ICourtCaseStore store) : ControllerBase
 {
     private const string BaseRoute = "api/cases";
 
@@ -21,10 +22,12 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCase = await courtCaseService.CreateAsync(
-            ownerId, request.Title, cancel);
+        var courtCase = new CourtCase(ownerId, request.Title);
+        await store.AddAsync(courtCase, cancel);
 
-        return Created($"/{BaseRoute}/{courtCase.Id}", ToResponse(courtCase));
+        var response = new CourtCaseResponse(courtCase.Id, courtCase.Title, courtCase.CreatedAt,
+            new CourtCaseStatusResponse(courtCase.StatusId, CourtCaseStatus.InProgressName));
+        return Created($"/{BaseRoute}/{courtCase.Id}", response);
     }
 
     [HttpGet]
@@ -33,7 +36,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCases = await courtCaseService.ListAsync(ownerId, cancel);
+        var courtCases = await store.ListAsync(ownerId, cancel);
         return courtCases.Select(ToResponse).ToList();
     }
 
@@ -43,7 +46,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCase = await courtCaseService.GetByIdAsync(ownerId, id, cancel);
+        var courtCase = await store.GetByIdAsync(ownerId, id, cancel);
 
         return courtCase is null ? NotFound() : ToResponse(courtCase);
     }
@@ -57,7 +60,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         if (request.StatusId == Guid.Empty)
             return BadRequest(new { error = "A status ID is required." });
 
-        var updated = await courtCaseService.SetStatusAsync(ownerId, id, request.StatusId, cancel);
+        var updated = await store.SetStatusAsync(ownerId, id, request.StatusId, cancel);
         return updated ? NoContent() : NotFound();
     }
 
@@ -67,7 +70,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var documents = await courtCaseService.ListDocumentsAsync(
+        var documents = await store.ListDocumentsAsync(
             ownerId, id, cancel);
 
         if (documents is null)
@@ -95,7 +98,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var result = await courtCaseService.AttachDocumentAsync(
+        var result = await store.AttachDocumentAsync(
             ownerId, id, documentId, cancel);
 
         return result switch
@@ -115,7 +118,7 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var detached = await courtCaseService.DetachDocumentAsync(
+        var detached = await store.DetachDocumentAsync(
             ownerId, id, documentId, cancel);
 
         return detached ? NoContent() : NotFound();

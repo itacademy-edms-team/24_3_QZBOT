@@ -25,7 +25,6 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<ICourtCaseStore, EfCourtCaseStore>();
-builder.Services.AddScoped<CourtCaseService>();
 builder.Services.AddScoped<ICourtCaseStatusStore, EfCourtCaseStatusStore>();
 builder.Services.AddScoped<CourtCaseStatusService>();
 builder.Services.AddHttpRequestLogging<EfHttpRequestLogStore>();
