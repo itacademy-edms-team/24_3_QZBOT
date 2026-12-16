@@ -27,7 +27,7 @@ public sealed class LocalFileStorageService : IFileStorageService
         Directory.CreateDirectory(_rootPath);
     }
 
-    public async Task<string> SaveAsync(Stream source, CancellationToken cancellationToken = default)
+    public async Task<string> SaveAsync(Stream source, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -40,8 +40,8 @@ public sealed class LocalFileStorageService : IFileStorageService
             await using (var destination = new FileStream(temporaryPath, FileMode.CreateNew,
                 FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                await source.CopyToAsync(destination, cancellationToken);
-                await destination.FlushAsync(cancellationToken);
+                await source.CopyToAsync(destination, cancel);
+                await destination.FlushAsync(cancel);
             }
 
             File.Move(temporaryPath, finalPath);
@@ -60,9 +60,9 @@ public sealed class LocalFileStorageService : IFileStorageService
             FileShare.Read, 81920, useAsync: true);
     }
 
-    public Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(string storageKey, CancellationToken cancel = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        cancel.ThrowIfCancellationRequested();
         File.Delete(GetFilePath(storageKey));
         return Task.CompletedTask;
     }

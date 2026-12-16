@@ -4,7 +4,7 @@ namespace Backend.Application.Statuses;
 
 public interface ICourtCaseStatusStore
 {
-    Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancellationToken);
+    Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancel);
 
-    Task<bool> TryAddAsync(CourtCaseStatus status, CancellationToken cancellationToken);
+    Task<bool> TryAddAsync(CourtCaseStatus status, CancellationToken cancel);
 }

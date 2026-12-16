@@ -9,8 +9,8 @@ internal sealed class RequestLogQueue
 
     public bool TryEnqueue(RequestLogEntry entry) => channel.Writer.TryWrite(entry);
 
-    internal IAsyncEnumerable<RequestLogEntry> ReadAllAsync(CancellationToken cancellationToken) =>
-        channel.Reader.ReadAllAsync(cancellationToken);
+    internal IAsyncEnumerable<RequestLogEntry> ReadAllAsync(CancellationToken cancel) =>
+        channel.Reader.ReadAllAsync(cancel);
 
     internal void Complete() => channel.Writer.TryComplete();
 }

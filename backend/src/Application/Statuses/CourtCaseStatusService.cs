@@ -10,11 +10,11 @@ public enum CreateCourtCaseStatusError
 
 public sealed class CourtCaseStatusService(ICourtCaseStatusStore store)
 {
-    public Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancellationToken) =>
-        store.ListAsync(ownerId, cancellationToken);
+    public Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancel) =>
+        store.ListAsync(ownerId, cancel);
 
     public async Task<(CourtCaseStatus? Status, CreateCourtCaseStatusError? Error)> CreateAsync(
-        string ownerId, string name, CancellationToken cancellationToken)
+        string ownerId, string name, CancellationToken cancel)
     {
         var trimmedName = name.Trim();
         var normalizedName = trimmedName.ToUpperInvariant();
@@ -33,7 +33,7 @@ public sealed class CourtCaseStatusService(ICourtCaseStatusStore store)
             NormalizedName = normalizedName
         };
 
-        return await store.TryAddAsync(status, cancellationToken)
+        return await store.TryAddAsync(status, cancel)
             ? (status, null)
             : (null, CreateCourtCaseStatusError.DuplicateName);
     }

@@ -13,25 +13,25 @@ namespace Backend.Controllers;
 public sealed class CaseStatusesController(CourtCaseStatusService statuses) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<CourtCaseStatusResponse>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<List<CourtCaseStatusResponse>>> List(CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var items = await statuses.ListAsync(ownerId, cancellationToken);
+        var items = await statuses.ListAsync(ownerId, cancel);
         return items.Select(status => new CourtCaseStatusResponse(status.Id, status.Name)).ToList();
     }
 
     [HttpPost]
     public async Task<ActionResult<CourtCaseStatusResponse>> Create(
-        CreateCourtCaseStatusRequest request, CancellationToken cancellationToken)
+        CreateCourtCaseStatusRequest request, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var (status, error) = await statuses.CreateAsync(ownerId, request.Name, cancellationToken);
+        var (status, error) = await statuses.CreateAsync(ownerId, request.Name, cancel);
         if (status is not null)
             return StatusCode(StatusCodes.Status201Created, new CourtCaseStatusResponse(status.Id, status.Name));
 

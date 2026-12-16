@@ -20,42 +20,42 @@ public sealed class DocumentsController(
 
     [HttpGet]
     public async Task<ActionResult<List<DocumentResponse>>> List(
-        CancellationToken cancellationToken)
+        CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var items = await documentQueries.ListAsync(ownerId, cancellationToken);
+        var items = await documentQueries.ListAsync(ownerId, cancel);
 
         return items.Select(ToResponse).ToList();
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<DocumentResponse>> Get(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<DocumentResponse>> Get(Guid id, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var document = await documentQueries.GetAsync(ownerId, id, cancellationToken);
+        var document = await documentQueries.GetAsync(ownerId, id, cancel);
         return document is null ? NotFound() : ToResponse(document);
     }
 
     [HttpGet("{id:guid}/download")]
-    public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Download(Guid id, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
-        var download = await documents.OpenDownloadAsync(ownerId, id, cancellationToken);
+        var download = await documents.OpenDownloadAsync(ownerId, id, cancel);
         return download is null ? NotFound() : File(download.Value.Stream, download.Value.ContentType, download.Value.FileName);
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
-        return await documents.DeleteAsync(ownerId, id, cancellationToken) switch
+        return await documents.DeleteAsync(ownerId, id, cancel) switch
         {
             DeleteDocumentResult.NotFound => NotFound(),
             DeleteDocumentResult.StorageError => Problem("Could not remove the stored file. Please retry.",
@@ -68,7 +68,7 @@ public sealed class DocumentsController(
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxRequestBytes)]
     public async Task<IActionResult> Upload([FromForm] IFormFile? file,
-        [FromForm, StringLength(Document.MaxNoteLength)] string? note, CancellationToken cancellationToken)
+        [FromForm, StringLength(Document.MaxNoteLength)] string? note, CancellationToken cancel)
     {
         if (file is null || file.Length <= 0)
             return BadRequest(new { error = "Select a non-empty PDF, DOCX, JPEG, PNG, MP3, WAV or M4A file." });
@@ -78,7 +78,7 @@ public sealed class DocumentsController(
 
         await using var input = file.OpenReadStream();
         var (document, error) = await documents.UploadAsync(
-            ownerId, file.FileName, file.Length, input, note, cancellationToken);
+            ownerId, file.FileName, file.Length, input, note, cancel);
         return document is null
             ? BadRequest(new { error })
             : StatusCode(StatusCodes.Status201Created, ToResponse(document));
@@ -88,7 +88,7 @@ public sealed class DocumentsController(
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxRequestBytes)]
     public async Task<IActionResult> UploadArchive([FromForm] IFormFile? file,
-        [FromForm, StringLength(Document.MaxNoteLength)] string? note, CancellationToken cancellationToken)
+        [FromForm, StringLength(Document.MaxNoteLength)] string? note, CancellationToken cancel)
     {
         if (file is null)
             return BadRequest(new { error = "Select a ZIP archive up to 25 MB." });
@@ -98,7 +98,7 @@ public sealed class DocumentsController(
 
         await using var input = file.OpenReadStream();
         var (result, error) = await archives.UploadAsync(
-            ownerId, file.FileName, file.Length, input, note, cancellationToken);
+            ownerId, file.FileName, file.Length, input, note, cancel);
         if (result is null) return BadRequest(new { error });
 
         return Ok(new ArchiveUploadResponse

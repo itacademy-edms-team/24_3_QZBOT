@@ -5,14 +5,14 @@ namespace Backend.Application.Cases
 
     public interface ICourtCaseStore
     {
-        Task AddAsync(CourtCase courtCase, CancellationToken cancellationToken);
-        Task<List<CourtCaseSummary>> ListAsync(string ownerId, CancellationToken cancellationToken);
-        Task<CourtCaseSummary?> GetByIdAsync(string ownerId, Guid caseId, CancellationToken cancellationToken);
-        Task<bool> SetStatusAsync(string ownerId, Guid caseId, Guid statusId, CancellationToken cancellationToken);
-        Task<List<CaseDocument>?> ListDocumentsAsync(string ownerId, Guid caseId, CancellationToken cancellationToken);
+        Task AddAsync(CourtCase courtCase, CancellationToken cancel);
+        Task<List<CourtCaseSummary>> ListAsync(string ownerId, CancellationToken cancel);
+        Task<CourtCaseSummary?> GetByIdAsync(string ownerId, Guid caseId, CancellationToken cancel);
+        Task<bool> SetStatusAsync(string ownerId, Guid caseId, Guid statusId, CancellationToken cancel);
+        Task<List<CaseDocument>?> ListDocumentsAsync(string ownerId, Guid caseId, CancellationToken cancel);
         Task<AttachDocumentResult> AttachDocumentAsync(
-            string ownerId, Guid caseId, Guid documentId, CancellationToken cancellationToken);
+            string ownerId, Guid caseId, Guid documentId, CancellationToken cancel);
         Task<bool> DetachDocumentAsync(
-            string ownerId, Guid caseId, Guid documentId, CancellationToken cancellationToken);
+            string ownerId, Guid caseId, Guid documentId, CancellationToken cancel);
     }
 }

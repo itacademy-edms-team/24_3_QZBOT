@@ -10,20 +10,20 @@ public sealed class EfCourtCaseStatusStore(ApplicationDbContext db) : ICourtCase
 {
     private const string UniqueNameIndex = "IX_CourtCaseStatuses_OwnerId_NormalizedName";
 
-    public Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancellationToken) =>
+    public Task<List<CourtCaseStatus>> ListAsync(string ownerId, CancellationToken cancel) =>
         db.CourtCaseStatuses.AsNoTracking()
             .Where(status => status.OwnerId == null || status.OwnerId == ownerId)
             .OrderBy(status => status.OwnerId == null ? 0 : 1)
             .ThenBy(status => status.NormalizedName)
             .ThenBy(status => status.Id)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancel);
 
-    public async Task<bool> TryAddAsync(CourtCaseStatus status, CancellationToken cancellationToken)
+    public async Task<bool> TryAddAsync(CourtCaseStatus status, CancellationToken cancel)
     {
         var entry = db.CourtCaseStatuses.Add(status);
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync(cancel);
             return true;
         }
         catch (DbUpdateException exception) when (

@@ -11,9 +11,9 @@ public sealed class DocumentService(
     ILogger<DocumentService> logger)
 {
     public async Task<(Stream Stream, string ContentType, string FileName)?> OpenDownloadAsync(
-        string ownerId, Guid id, CancellationToken cancellationToken)
+        string ownerId, Guid id, CancellationToken cancel)
     {
-        var document = await store.FindAsync(ownerId, id, cancellationToken);
+        var document = await store.FindAsync(ownerId, id, cancel);
         if (document is null) return null;
         try
         {
@@ -26,28 +26,28 @@ public sealed class DocumentService(
         }
     }
 
-    public async Task<DeleteDocumentResult> DeleteAsync(string ownerId, Guid id, CancellationToken cancellationToken)
+    public async Task<DeleteDocumentResult> DeleteAsync(string ownerId, Guid id, CancellationToken cancel)
     {
-        var document = await store.FindAsync(ownerId, id, cancellationToken);
+        var document = await store.FindAsync(ownerId, id, cancel);
         if (document is null) return DeleteDocumentResult.NotFound;
         try
         {
             // Keep the row when file deletion fails; a retry can finish the operation.
             // Missing files are tolerated by the storage implementation.
-            await storage.DeleteAsync(document.StorageKey, cancellationToken);
+            await storage.DeleteAsync(document.StorageKey, cancel);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.LogError(exception, "Could not remove stored file for document {DocumentId}", id);
             return DeleteDocumentResult.StorageError;
         }
-        await store.RemoveAsync(document, cancellationToken);
+        await store.RemoveAsync(document, cancel);
         return DeleteDocumentResult.Deleted;
     }
 
     public async Task<(DocumentMetadata? Document, string? Error)> UploadAsync(
         string ownerId, string fileName, long length, Stream input, string? note,
-        CancellationToken cancellationToken)
+        CancellationToken cancel)
     {
         if (length <= 0)
             return (null, "Select a non-empty PDF, DOCX, JPEG, PNG, MP3, WAV or M4A file.");
@@ -65,16 +65,16 @@ public sealed class DocumentService(
             return (null, $"File exceeds the {maxFileBytes / 1024 / 1024} MB limit.");
 
         using var buffer = new MemoryStream((int)length);
-        await input.CopyToAsync(buffer, cancellationToken);
+        await input.CopyToAsync(buffer, cancel);
         if (buffer.Length != length || buffer.Length > maxFileBytes || !formats.HasExpectedFormat(buffer, extension))
             return (null, "File content does not match its extension.");
 
-        return (await SaveAsync(ownerId, originalName, extension, buffer, cancellationToken, note?.Trim()), null);
+        return (await SaveAsync(ownerId, originalName, extension, buffer, cancel, note?.Trim()), null);
     }
 
     internal async Task<DocumentMetadata> SaveAsync(
         string ownerId, string originalName, string extension, MemoryStream buffer,
-        CancellationToken cancellationToken, string? note = null, ArchiveUpload? archiveUpload = null)
+        CancellationToken cancel, string? note = null, ArchiveUpload? archiveUpload = null)
     {
         var document = new Document
         {
@@ -90,10 +90,10 @@ public sealed class DocumentService(
         };
 
         buffer.Position = 0;
-        document.StorageKey = await storage.SaveAsync(buffer, cancellationToken);
+        document.StorageKey = await storage.SaveAsync(buffer, cancel);
         try
         {
-            await store.AddAsync(document, cancellationToken);
+            await store.AddAsync(document, cancel);
         }
         catch
         {
