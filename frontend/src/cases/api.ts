@@ -1,7 +1,7 @@
 import { csrfToken } from '../auth/api'
 import type { DocumentItem } from '../documents/api'
 
-export type CourtCaseStatus = { id: string; name: string }
+export type CourtCaseStatus = { id: number; name: string }
 export type CourtCase = { id: string; title: string; createdAt: string; status: CourtCaseStatus }
 
 const casesPath = '/api/cases'
@@ -51,7 +51,7 @@ export async function createCaseStatus(name: string): Promise<CourtCaseStatus> {
   })).json()
 }
 
-export async function setCaseStatus(caseId: string, statusId: string): Promise<void> {
+export async function setCaseStatus(caseId: string, statusId: number): Promise<void> {
   await request(`${casesPath}/${caseId}/status`, 'PUT', { statusId }, {
     404: 'Дело или выбранный статус недоступны.',
   })

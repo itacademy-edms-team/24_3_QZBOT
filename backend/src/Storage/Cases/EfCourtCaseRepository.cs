@@ -25,7 +25,7 @@ public sealed class EfCourtCaseRepository(ApplicationDbContext db) : ICourtCaseR
         CaseSummaries(ownerId).FirstOrDefaultAsync(item => item.Id == caseId, cancel);
 
     public async Task<bool> SetStatusAsync(
-        string ownerId, Guid caseId, Guid statusId, CancellationToken cancel)
+        string ownerId, Guid caseId, int statusId, CancellationToken cancel)
     {
         var updated = await OwnedCases(ownerId)
             .Where(item => item.Id == caseId && db.CourtCaseStatuses.Any(status =>

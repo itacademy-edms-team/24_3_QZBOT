@@ -57,7 +57,7 @@ public sealed class CasesController(ICourtCaseRepository repository) : Controlle
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
-        if (request.StatusId == Guid.Empty)
+        if (request.StatusId <= 0)
             return BadRequest(new { error = "A status ID is required." });
 
         var updated = await repository.SetStatusAsync(ownerId, id, request.StatusId, cancel);

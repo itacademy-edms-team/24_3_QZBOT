@@ -24,7 +24,7 @@ export default function CaseStatusPanel({ item, onStatusChange }: {
     return () => { active = false }
   }, [])
 
-  async function assign(statusId: string) {
+  async function assign(statusId: number) {
     const status = statuses.find(option => option.id === statusId)
     if (!status || status.id === item.status.id || busy) return
 
@@ -66,7 +66,7 @@ export default function CaseStatusPanel({ item, onStatusChange }: {
     <div className="case-form">
       <label htmlFor="case-status">Текущий статус</label>
       <select id="case-status" value={item.status.id} disabled={loading || busy || !statuses.length}
-        onChange={event => void assign(event.target.value)}>
+        onChange={event => void assign(Number(event.target.value))}>
         {!statuses.some(status => status.id === item.status.id) &&
           <option value={item.status.id}>{item.status.name}</option>}
         {statuses.map(status => <option value={status.id} key={status.id}>{status.name}</option>)}

@@ -1,3 +1,3 @@
 namespace Backend.Contracts;
 
-public sealed record CourtCaseStatusResponse(Guid Id, string Name);
+public sealed record CourtCaseStatusResponse(int Id, string Name);

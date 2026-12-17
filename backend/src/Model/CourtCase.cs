@@ -21,5 +21,5 @@ public sealed class CourtCase
 
     public ICollection<Document> Documents { get; } = new List<Document>();
 
-    public Guid StatusId { get; set; }
+    public int StatusId { get; set; }
 }

@@ -1,3 +1,3 @@
 namespace Backend.Contracts;
 
-public sealed record SetCourtCaseStatusRequest(Guid StatusId);
+public sealed record SetCourtCaseStatusRequest(int StatusId);

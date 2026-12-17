@@ -116,8 +116,8 @@ namespace Backend.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<Guid>("StatusId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -135,9 +135,11 @@ namespace Backend.Data.Migrations
 
             modelBuilder.Entity("Backend.Models.CourtCaseStatus", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -163,13 +165,13 @@ namespace Backend.Data.Migrations
                     b.HasData(
                         new
                         {
-                            Id = new Guid("7a69dca8-426d-4c62-9aa4-a1b306577a3f"),
+                            Id = 1,
                             Name = "В процессе",
                             NormalizedName = "В ПРОЦЕССЕ"
                         },
                         new
                         {
-                            Id = new Guid("f7fdf715-5690-4fc6-9bd3-d65b7fe23f66"),
+                            Id = 2,
                             Name = "Завершено",
                             NormalizedName = "ЗАВЕРШЕНО"
                         });
