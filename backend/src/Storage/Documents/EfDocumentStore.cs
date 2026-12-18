@@ -8,30 +8,30 @@ namespace Backend.Storage.Documents;
 public sealed class EfDocumentStore(ApplicationDbContext db) : IDocumentStore
 {
     public Task<List<DocumentMetadata>> ListAsync(
-        string ownerId, CancellationToken cancellationToken) =>
+        string ownerId, CancellationToken cancel) =>
         QueryMetadata(ownerId)
             .OrderByDescending(document => document.UploadedAt)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancel);
 
     public Task<DocumentMetadata?> GetAsync(
-        string ownerId, Guid id, CancellationToken cancellationToken) =>
+        string ownerId, Guid id, CancellationToken cancel) =>
         QueryMetadata(ownerId)
-            .SingleOrDefaultAsync(document => document.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(document => document.Id == id, cancel);
 
-    public Task<Document?> FindAsync(string ownerId, Guid id, CancellationToken cancellationToken) =>
+    public Task<Document?> FindAsync(string ownerId, Guid id, CancellationToken cancel) =>
         db.Documents.AsNoTracking().SingleOrDefaultAsync(
-            document => document.Id == id && document.OwnerId == ownerId, cancellationToken);
+            document => document.Id == id && document.OwnerId == ownerId, cancel);
 
-    public async Task AddAsync(Document document, CancellationToken cancellationToken)
+    public async Task AddAsync(Document document, CancellationToken cancel)
     {
         db.Documents.Add(document);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancel);
     }
 
-    public async Task RemoveAsync(Document document, CancellationToken cancellationToken)
+    public async Task RemoveAsync(Document document, CancellationToken cancel)
     {
         db.Documents.Remove(document);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancel);
     }
 
     private IQueryable<DocumentMetadata> QueryMetadata(string ownerId) =>

@@ -6,7 +6,7 @@ namespace Backend.Storage.Logging;
 
 public sealed class EfHttpRequestLogStore(ApplicationDbContext db) : IHttpRequestLogStore
 {
-    public async Task WriteAsync(RequestLogEntry entry, CancellationToken cancellationToken)
+    public async Task WriteAsync(RequestLogEntry entry, CancellationToken cancel)
     {
         db.HttpRequestLogs.Add(new HttpRequestLog
         {
@@ -21,6 +21,6 @@ public sealed class EfHttpRequestLogStore(ApplicationDbContext db) : IHttpReques
             RequestBody = entry.RequestBody
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancel);
     }
 }

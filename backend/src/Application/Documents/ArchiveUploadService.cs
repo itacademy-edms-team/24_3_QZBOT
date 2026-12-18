@@ -9,14 +9,14 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
     private const long MaxExpandedBytes = 100L * 1024 * 1024;
 
     public async Task<(ArchiveUploadResult? Result, string? Error)> UploadAsync(
-        string ownerId, string fileName, long length, Stream source, string? note, CancellationToken cancellationToken)
+        string ownerId, string fileName, long length, Stream source, string? note, CancellationToken cancel)
     {
         if (length is <= 0 or > DocumentFormatValidator.MaxAudioBytes ||
             !string.Equals(Path.GetExtension(fileName), ".zip", StringComparison.OrdinalIgnoreCase))
             return (null, "Select a ZIP archive up to 25 MB.");
 
         using var archiveBuffer = new MemoryStream((int)length);
-        await source.CopyToAsync(archiveBuffer, cancellationToken);
+        await source.CopyToAsync(archiveBuffer, cancel);
         if (archiveBuffer.Length != length || archiveBuffer.Length > DocumentFormatValidator.MaxAudioBytes)
             return (null, "Invalid archive size.");
 
@@ -26,7 +26,7 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
             using var archive = new ZipArchive(archiveBuffer, ZipArchiveMode.Read, leaveOpen: true);
             if (archive.Entries.Count is < 1 or > MaxArchiveEntries)
                 return (null, "ZIP must contain 1 to 20 entries.");
-            return (await ProcessEntriesAsync(ownerId, archive, note?.Trim(), cancellationToken), null);
+            return (await ProcessEntriesAsync(ownerId, archive, note?.Trim(), cancel), null);
         }
         catch (InvalidDataException)
         {
@@ -35,7 +35,7 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
     }
 
     private async Task<ArchiveUploadResult> ProcessEntriesAsync(
-        string ownerId, ZipArchive archive, string? note, CancellationToken cancellationToken)
+        string ownerId, ZipArchive archive, string? note, CancellationToken cancel)
     {
         var result = new ArchiveUploadResult();
         var upload = string.IsNullOrEmpty(note) ? null : new ArchiveUpload { Note = note };
@@ -51,13 +51,13 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
 
             try
             {
-                using var content = await ReadEntryAsync(entry, expandedBytes, cancellationToken);
+                using var content = await ReadEntryAsync(entry, cancel);
                 var extension = Path.GetExtension(entry.FullName).ToLowerInvariant();
                 if (content.Length != entry.Length || !formats.HasExpectedFormat(content, extension))
                     throw new InvalidDataException("File content does not match its extension.");
                 expandedBytes += content.Length;
                 result.Uploaded.Add(await documents.SaveAsync(
-                    ownerId, entry.FullName, extension, content, cancellationToken, archiveUpload: upload));
+                    ownerId, entry.FullName, extension, content, cancel, archiveUpload: upload));
             }
             catch (InvalidDataException exception)
             {
@@ -81,23 +81,23 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
         return null;
     }
 
-    private static async Task<MemoryStream> ReadEntryAsync(
-        ZipArchiveEntry entry, long expandedBytes, CancellationToken cancellationToken)
+    private static async Task<MemoryStream> ReadEntryAsync(ZipArchiveEntry entry, CancellationToken cancel)
     {
-        var content = new MemoryStream((int)entry.Length);
+        // CheckEntry has validated the declared size against both limits.
+        // A stream backed by an array cannot grow beyond that size.
+        var buffer = new byte[(int)entry.Length];
+        var content = new MemoryStream(buffer, 0, buffer.Length, writable: true, publiclyVisible: true);
+        content.SetLength(0);
         try
         {
             await using var entryStream = entry.Open();
-            var chunk = new byte[81920];
-            int read;
-            while ((read = await entryStream.ReadAsync(chunk, cancellationToken)) > 0)
-            {
-                if (content.Length + read > DocumentFormatValidator.MaxDocumentBytes ||
-                    expandedBytes + content.Length + read > MaxExpandedBytes)
-                    throw new InvalidDataException("Expanded size limit exceeded.");
-                await content.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
-            }
+            await entryStream.CopyToAsync(content, cancel);
             return content;
+        }
+        catch (NotSupportedException exception)
+        {
+            content.Dispose();
+            throw new InvalidDataException("Expanded size limit exceeded.", exception);
         }
         catch
         {

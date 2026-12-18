@@ -116,6 +116,9 @@ namespace Backend.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -123,9 +126,55 @@ namespace Backend.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StatusId");
+
                     b.HasIndex("OwnerId", "CreatedAt");
 
                     b.ToTable("CourtCases");
+                });
+
+            modelBuilder.Entity("Backend.Models.CourtCaseStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique()
+                        .HasFilter("[OwnerId] IS NOT NULL");
+
+                    b.ToTable("CourtCaseStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "В процессе",
+                            NormalizedName = "В ПРОЦЕССЕ"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Завершено",
+                            NormalizedName = "ЗАВЕРШЕНО"
+                        });
                 });
 
             modelBuilder.Entity("Backend.Models.Document", b =>
@@ -309,13 +358,25 @@ namespace Backend.Data.Migrations
 
             modelBuilder.Entity("Backend.Models.CourtCase", b =>
                 {
-                    b.HasOne("Backend.Models.ApplicationUser", "Owner")
+                    b.HasOne("Backend.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Owner");
+                    b.HasOne("Backend.Models.CourtCaseStatus", null)
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Models.CourtCaseStatus", b =>
+                {
+                    b.HasOne("Backend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Backend.Models.Document", b =>
@@ -330,7 +391,7 @@ namespace Backend.Data.Migrations
                         .HasForeignKey("CaseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Backend.Models.ApplicationUser", "Owner")
+                    b.HasOne("Backend.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -339,8 +400,6 @@ namespace Backend.Data.Migrations
                     b.Navigation("ArchiveUpload");
 
                     b.Navigation("Case");
-
-                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>

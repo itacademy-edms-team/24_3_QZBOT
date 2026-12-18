@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Backend.Contracts;
+using Backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Backend.Application.Cases;
@@ -9,60 +10,68 @@ namespace Backend.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class CasesController(CourtCaseService courtCaseService) : ControllerBase
+public sealed class CasesController(ICourtCaseRepository repository) : ControllerBase
 {
     private const string BaseRoute = "api/cases";
 
     [HttpPost]
     public async Task<ActionResult<CourtCaseResponse>> Create(
         CreateCourtCaseRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCase = await courtCaseService.CreateAsync(
-            ownerId, request.Title, cancellationToken);
+        var courtCase = new CourtCase(ownerId, request.Title);
+        await repository.AddAsync(courtCase, cancel);
 
-        var response = new CourtCaseResponse(
-            courtCase.Id, courtCase.Title, courtCase.CreatedAt);
-
+        var response = new CourtCaseResponse(courtCase.Id, courtCase.Title, courtCase.CreatedAt,
+            new CourtCaseStatusResponse(courtCase.StatusId, CourtCaseStatus.InProgressName));
         return Created($"/{BaseRoute}/{courtCase.Id}", response);
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<CourtCaseResponse>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<List<CourtCaseResponse>>> Get(CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCases = await courtCaseService.ListAsync(ownerId, cancellationToken);
-        return courtCases
-            .Select(item => new CourtCaseResponse(item.Id, item.Title, item.CreatedAt))
-            .ToList();
+        var courtCases = await repository.ListAsync(ownerId, cancel);
+        return courtCases.Select(ToResponse).ToList();
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<CourtCaseResponse>> GetById(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<CourtCaseResponse>> GetById(Guid id, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var courtCase = await courtCaseService.GetByIdAsync(ownerId, id, cancellationToken);
+        var courtCase = await repository.GetByIdAsync(ownerId, id, cancel);
 
-        return courtCase is null
-            ? NotFound()
-            : new CourtCaseResponse(courtCase.Id, courtCase.Title, courtCase.CreatedAt);
+        return courtCase is null ? NotFound() : ToResponse(courtCase);
+    }
+
+    [HttpPut("{id:guid}/status")]
+    public async Task<IActionResult> SetStatus(
+        Guid id, SetCourtCaseStatusRequest request, CancellationToken cancel)
+    {
+        var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
+        if (request.StatusId <= 0)
+            return BadRequest(new { error = "A status ID is required." });
+
+        var updated = await repository.SetStatusAsync(ownerId, id, request.StatusId, cancel);
+        return updated ? NoContent() : NotFound();
     }
 
     [HttpGet("{id:guid}/documents")]
-    public async Task<ActionResult<List<DocumentResponse>>> GetDocuments(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<List<DocumentResponse>>> GetDocuments(Guid id, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
 
-        var documents = await courtCaseService.ListDocumentsAsync(
-            ownerId, id, cancellationToken);
+        var documents = await repository.ListDocumentsAsync(
+            ownerId, id, cancel);
 
         if (documents is null)
             return NotFound();
@@ -83,14 +92,14 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
 
     [HttpPut("{id:guid}/documents/{documentId:guid}")]
     public async Task<IActionResult> AttachDocument(
-        Guid id, Guid documentId, CancellationToken cancellationToken)
+        Guid id, Guid documentId, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var result = await courtCaseService.AttachDocumentAsync(
-            ownerId, id, documentId, cancellationToken);
+        var result = await repository.AttachDocumentAsync(
+            ownerId, id, documentId, cancel);
 
         return result switch
         {
@@ -103,15 +112,18 @@ public sealed class CasesController(CourtCaseService courtCaseService) : Control
 
     [HttpDelete("{id:guid}/documents/{documentId:guid}")]
     public async Task<IActionResult> DetachDocument(
-        Guid id, Guid documentId, CancellationToken cancellationToken)
+        Guid id, Guid documentId, CancellationToken cancel)
     {
         var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(ownerId))
             return Unauthorized();
 
-        var detached = await courtCaseService.DetachDocumentAsync(
-            ownerId, id, documentId, cancellationToken);
+        var detached = await repository.DetachDocumentAsync(
+            ownerId, id, documentId, cancel);
 
         return detached ? NoContent() : NotFound();
     }
+
+    private static CourtCaseResponse ToResponse(CourtCaseSummary item) =>
+        new(item.Id, item.Title, item.CreatedAt, new CourtCaseStatusResponse(item.StatusId, item.StatusName));
 }

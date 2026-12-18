@@ -31,21 +31,21 @@ internal sealed class RequestLogWriter(
         }
     }
 
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    public override async Task StopAsync(CancellationToken cancel)
     {
         queue.Complete();
         try
         {
             if (ExecuteTask is { } worker)
-                await worker.WaitAsync(cancellationToken);
+                await worker.WaitAsync(cancel);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             logger.LogWarning("Shutdown deadline reached while writing queued HTTP request logs");
         }
         finally
         {
-            await base.StopAsync(cancellationToken);
+            await base.StopAsync(cancel);
         }
     }
 }
