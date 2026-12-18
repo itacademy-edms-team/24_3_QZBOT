@@ -51,7 +51,7 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
 
             try
             {
-                using var content = await ReadEntryAsync(entry, expandedBytes, cancel);
+                using var content = await ReadEntryAsync(entry, cancel);
                 var extension = Path.GetExtension(entry.FullName).ToLowerInvariant();
                 if (content.Length != entry.Length || !formats.HasExpectedFormat(content, extension))
                     throw new InvalidDataException("File content does not match its extension.");
@@ -81,23 +81,23 @@ public sealed class ArchiveUploadService(DocumentService documents, DocumentForm
         return null;
     }
 
-    private static async Task<MemoryStream> ReadEntryAsync(
-        ZipArchiveEntry entry, long expandedBytes, CancellationToken cancel)
+    private static async Task<MemoryStream> ReadEntryAsync(ZipArchiveEntry entry, CancellationToken cancel)
     {
-        var content = new MemoryStream((int)entry.Length);
+        // CheckEntry has validated the declared size against both limits.
+        // A stream backed by an array cannot grow beyond that size.
+        var buffer = new byte[(int)entry.Length];
+        var content = new MemoryStream(buffer, 0, buffer.Length, writable: true, publiclyVisible: true);
+        content.SetLength(0);
         try
         {
             await using var entryStream = entry.Open();
-            var chunk = new byte[81920];
-            int read;
-            while ((read = await entryStream.ReadAsync(chunk, cancel)) > 0)
-            {
-                if (content.Length + read > DocumentFormatValidator.MaxDocumentBytes ||
-                    expandedBytes + content.Length + read > MaxExpandedBytes)
-                    throw new InvalidDataException("Expanded size limit exceeded.");
-                await content.WriteAsync(chunk.AsMemory(0, read), cancel);
-            }
+            await entryStream.CopyToAsync(content, cancel);
             return content;
+        }
+        catch (NotSupportedException exception)
+        {
+            content.Dispose();
+            throw new InvalidDataException("Expanded size limit exceeded.", exception);
         }
         catch
         {
