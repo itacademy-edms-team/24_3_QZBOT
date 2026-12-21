@@ -252,3 +252,28 @@
     padding: 27px 22px;
   }
 }
+
+.auth-forgot {
+  align-self: flex-end;
+  font-size: 11px;
+  margin: -7px 0 16px;
+}
+
+.auth-switch:is(a) {
+  text-decoration: none;
+}
+
+.auth-switch:is(a):hover {
+  text-decoration: underline;
+}
+
+.auth-success {
+  background: #eef7f1;
+  border: 1px solid #c9e2d2;
+  color: #306447;
+  border-radius: 7px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 15px;
+}
