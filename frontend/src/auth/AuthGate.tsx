@@ -2,8 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import App from '../App.tsx'
 import { currentUser, login, logout, register, type CurrentUser } from './api.ts'
 import './auth.css'
+import PasswordRecovery from './PasswordRecovery.tsx'
 
 function AuthGate() {
+  const path = window.location.pathname
+  if (path === '/forgot-password' || path === '/reset-password')
+    return <PasswordRecovery reset={path === '/reset-password'} />
+  return <LoginGate />
+}
+
+function LoginGate() {
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [checking, setChecking] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -85,6 +93,7 @@ function AuthGate() {
           <label htmlFor="confirm-password">Повторите пароль</label>
           <input id="confirm-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Повторите пароль" disabled={busy} />
         </>}
+        {!isRegister && <a className="auth-forgot auth-switch" href="/forgot-password">Забыли пароль?</a>}
         {error && <div className="auth-error" role="alert">{error}</div>}
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Подождите…' : isRegister ? 'Зарегистрироваться' : 'Войти'}</button>
       </form>
