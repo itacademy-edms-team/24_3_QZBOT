@@ -1,4 +1,5 @@
 using Backend.Data;
+using Backend.Services;
 using Backend.HttpLogging;
 using Backend.Storage.Logging;
 using Backend.Models;
@@ -34,6 +35,7 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<ArchiveUploadService>();
 builder.Services.AddScoped<IDocumentStore, EfDocumentStore>();
 builder.Services.AddScoped<DocumentQueryService>();
+builder.Services.AddScoped<PasswordResetEmailService>();
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;
@@ -46,7 +48,8 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.Lockout.MaxFailedAccessAttempts = 5;
 })
     .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(options =>
