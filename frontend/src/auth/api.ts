@@ -58,3 +58,34 @@ export async function register(email: string, password: string): Promise<void> {
   }
   if (!response.ok) throw new Error('Не удалось создать аккаунт. Попробуйте ещё раз.')
 }
+
+
+export async function forgotPassword(email: string): Promise<void> {
+  const token = await csrfToken()
+  const response = await fetch(`${base}/forgot-password`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+    body: JSON.stringify({ email: email.trim() }),
+  })
+  if (!response.ok) throw new Error('Не удалось отправить письмо. Попробуйте ещё раз.')
+}
+
+export async function resetPassword(email: string, token: string, newPassword: string): Promise<void> {
+  const csrf = await csrfToken()
+  const response = await fetch(`${base}/reset-password`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf },
+    body: JSON.stringify({ email, token, newPassword }),
+  })
+  if (response.status === 400) {
+    const data: { errors?: { code: string }[] | Record<string, string[]> } = await response.json()
+    const codes = new Set(Array.isArray(data.errors) ? data.errors.map(error => error.code) : [])
+    if (codes.has('PasswordTooShort')) throw new Error('Пароль должен содержать не менее 8 символов.')
+    if (codes.has('PasswordRequiresDigit') || codes.has('PasswordRequiresUpper') || codes.has('PasswordRequiresLower'))
+      throw new Error('Добавьте в пароль заглавную и строчную буквы и цифру.')
+    throw new Error('Ссылка недействительна или срок её действия истёк. Запросите новое письмо.')
+  }
+  if (!response.ok) throw new Error('Не удалось изменить пароль. Попробуйте ещё раз.')
+}

@@ -19,3 +19,17 @@
 .document-upload-note textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .document-upload-note button { justify-self: start; }
 .document-note { white-space: pre-wrap; }
+.document-drop-zone {
+  width: 100%; margin-bottom: 16px; padding: 28px 20px; border: 2px dashed #bbcadb;
+  border-radius: 12px; background: #f9fbfd; color: #53677d; display: flex;
+  flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  font: inherit; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.document-drop-zone:hover, .document-drop-zone.dragging { border-color: #315f8c; background: #eaf2fa; }
+.document-drop-zone:disabled { opacity: .6; cursor: default; }
+.document-drop-zone strong { font-size: 15px; color: #244b75; }
+.document-drop-zone small { font-size: 11px; }
+.document-drop-icon { font-size: 25px; color: #315f8c; }
+.document-pending-files { display: grid; gap: 6px; list-style: none; padding: 0; }
+.document-pending-files li { display: flex; justify-content: space-between; gap: 12px; align-items: center; overflow-wrap: anywhere; }
+.document-error { white-space: pre-line; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import AnalysisPage from './analysis/AnalysisPage'
 import DocumentsPage from './documents/DocumentsPage'
 import CaseDetails from './cases/CaseDetails'
 import { createCase, listCases, type CourtCase, type CourtCaseStatus } from './cases/api'
@@ -12,6 +13,7 @@ const navigation: { id: Page; icon: string; title: string }[] = [
 
 function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => void; loggingOut: boolean }) {
   const [page, setPage] = useState<Page>('overview')
+  const [analysisCaseId, setAnalysisCaseId] = useState<string>()
   const [selected, setSelected] = useState<CourtCase | null>(null)
   const [cases, setCases] = useState<CourtCase[]>([])
   const [query, setQuery] = useState('')
@@ -33,6 +35,7 @@ function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => v
 
   function goTo(next: Page) {
     if (saving) return
+    setAnalysisCaseId(undefined)
     setPage(next)
     setSelected(null)
     setQuery('')
@@ -114,9 +117,9 @@ function App({ email, onLogout, loggingOut }: { email: string; onLogout: () => v
         {caseCards(cases.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())))}
       </>}
       {page === 'cases' && selected && <CaseDetails key={selected.id} item={selected}
-        onBack={() => goTo('cases')} onFiles={() => goTo('documents')} onStatusChange={updateCaseStatus} />}
+        onBack={() => goTo('cases')} onFiles={() => goTo('documents')} onAnalyze={() => { goTo('analysis'); setAnalysisCaseId(selected.id) }} onStatusChange={updateCaseStatus} />}
       {page === 'documents' && <DocumentsPage />}
-      {page === 'analysis' && <><div className="heading"><div><div className="eyebrow">РАБОЧАЯ ОБЛАСТЬ</div><h1>Анализ документа</h1><p>Предварительный макет будущего просмотра результатов проверки.</p></div><span className="status gray">Функция в разработке</span></div><div className="analysis-grid"><section className="panel"><div className="panel-head"><b>Исходный документ</b><small>Предпросмотр появится позже</small></div><div className="empty"><span>▤</span><h3>Документ не выбран</h3><p>После загрузки здесь будет доступен проект судебного акта.</p><button className="outline" onClick={() => goTo('documents')}>Перейти к документам</button></div></section><section className="panel"><div className="panel-head"><b>Результаты проверки</b><span className="status gray">Нет анализа</span></div><div className="empty"><span>✧</span><h3>Здесь появятся замечания</h3><p>После подключения отдельного ИИ-сервиса появятся извлеченные поля, основания и фрагменты документа. Выводы проверяет человек.</p><div className="steps"><div>01 Извлеченные сведения</div><div>02 Вопросы для проверки</div><div>03 Источники и версии</div></div></div></section></div></>}
+      {page === 'analysis' && <AnalysisPage caseId={analysisCaseId} />}
     </main></div>
   </div>
 }
