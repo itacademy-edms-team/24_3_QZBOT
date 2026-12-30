@@ -5,7 +5,9 @@ using MimeKit;
 
 namespace Backend.Services;
 
-public sealed class PasswordResetEmailService(IConfiguration configuration, IWebHostEnvironment environment)
+public sealed class PasswordResetEmailService(
+    IConfiguration configuration,
+    bool checkCertificateRevocation)
 {
     public async Task SendAsync(string email, string token, CancellationToken cancellationToken)
     {
@@ -31,9 +33,10 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, IWeb
             Text = $"Для смены пароля перейдите по ссылке:\n{resetLink}"
         };
 
-        using var client = new SmtpClient();
-        if (environment.IsDevelopment())
-            client.CheckCertificateRevocation = configuration.GetValue("Smtp:CheckCertificateRevocation", true);
+        using var client = new SmtpClient
+        {
+            CheckCertificateRevocation = checkCertificateRevocation
+        };
         var port = configuration.GetValue("Smtp:Port", 465);
         var security = port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
         await client.ConnectAsync(host, port, security, cancellationToken);

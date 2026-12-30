@@ -36,6 +36,14 @@ builder.Services.AddScoped<ArchiveUploadService>();
 builder.Services.AddScoped<IDocumentStore, EfDocumentStore>();
 builder.Services.AddScoped<DocumentQueryService>();
 builder.Services.AddScoped<PasswordResetEmailService>();
+var checkCertificateRevocation = builder.Environment.IsDevelopment()
+    ? builder.Configuration.GetValue("Smtp:CheckCertificateRevocation", true)
+    : true;
+
+builder.Services.AddScoped<PasswordResetEmailService>(services =>
+    new PasswordResetEmailService(
+        services.GetRequiredService<IConfiguration>(),
+        checkCertificateRevocation));
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;
