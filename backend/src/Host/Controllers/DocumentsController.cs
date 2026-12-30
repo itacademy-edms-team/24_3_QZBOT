@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Backend.Models;
+using Backend.Application.Analysis;
 using System.Security.Claims;
 using Backend.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -14,7 +15,7 @@ namespace Backend.Controllers;
 public sealed class DocumentsController(
     DocumentService documents,
     ArchiveUploadService archives,
-    DocumentQueryService documentQueries) : ControllerBase
+    DocumentQueryService documentQueries, AnalysisHistoryService analysis, IAnalysisHistoryStore history) : ControllerBase
 {
     private const int MaxRequestBytes = 27 * 1024 * 1024;
 
@@ -48,6 +49,31 @@ public sealed class DocumentsController(
         if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
         var download = await documents.OpenDownloadAsync(ownerId, id, cancel);
         return download is null ? NotFound() : File(download.Value.Stream, download.Value.ContentType, download.Value.FileName);
+    }
+
+    [HttpGet("{id:guid}/analysis")]
+    public async Task<IActionResult> AnalysisHistory(Guid id, CancellationToken cancel)
+    {
+        var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
+        if (await documentQueries.GetAsync(ownerId, id, cancel) is null) return NotFound();
+        return Ok(await history.DocumentsAsync(ownerId, id, cancel));
+    }
+
+    [HttpPost("{id:guid}/analysis")]
+    public async Task<IActionResult> Analyze(Guid id, [FromQuery] bool refresh, CancellationToken cancel)
+    {
+        var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerId)) return Unauthorized();
+        try
+        {
+            var result = await analysis.AnalyzeDocumentAsync(ownerId, id, refresh, cancel);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (AiAnalysisException exception)
+        {
+            return StatusCode(exception.StatusCode, new { error = exception.Message });
+        }
     }
 
     [HttpDelete("{id:guid}")]
