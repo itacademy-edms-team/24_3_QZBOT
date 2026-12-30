@@ -1,4 +1,6 @@
 using Backend.Data;
+using Backend.Application.Analysis;
+using Backend.Storage.Analysis;
 using Backend.Services;
 using Backend.HttpLogging;
 using Backend.Storage.Logging;
@@ -35,7 +37,21 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<ArchiveUploadService>();
 builder.Services.AddScoped<IDocumentStore, EfDocumentStore>();
 builder.Services.AddScoped<DocumentQueryService>();
-builder.Services.AddScoped<PasswordResetEmailService>();
+builder.Services.AddScoped<IAnalysisHistoryStore, EfAnalysisHistoryStore>();
+builder.Services.AddScoped<AnalysisHistoryService>();
+builder.Services.AddSingleton<CaseAnalysisProgressStore>();
+builder.Services.AddHttpClient<IAiAnalysisService, AiAnalysisService>(client =>
+{
+    var address = new Uri(builder.Configuration["AiAnalysis:BaseUrl"] ?? "http://127.0.0.1:8001/");
+    if (!address.IsLoopback || address.Scheme != "http")
+        throw new InvalidOperationException("AI service must use local HTTP.");
+    client.BaseAddress = address;
+    client.Timeout = TimeSpan.FromMinutes(6);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false,
+    UseProxy = false
+});
 var checkCertificateRevocation = builder.Environment.IsDevelopment()
     ? builder.Configuration.GetValue("Smtp:CheckCertificateRevocation", true)
     : true;

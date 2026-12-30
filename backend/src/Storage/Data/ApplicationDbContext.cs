@@ -7,6 +7,7 @@ namespace Backend.Data;
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
     : IdentityUserContext<ApplicationUser>(options)
 {
+    public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<CourtCase> CourtCases => Set<CourtCase>();
     public DbSet<HttpRequestLog> HttpRequestLogs => Set<HttpRequestLog>();
@@ -15,6 +16,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<AnalysisRun>(entity =>
+        {
+            entity.HasOne<Document>().WithMany().HasForeignKey(run => run.DocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<CourtCase>().WithMany().HasForeignKey(run => run.CaseId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(run => new { run.DocumentId, run.CreatedAt });
+            entity.HasIndex(run => new { run.CaseId, run.CreatedAt });
+            entity.ToTable(table => table.HasCheckConstraint("CK_AnalysisRuns_Target",
+                "([DocumentId] IS NULL AND [CaseId] IS NOT NULL) OR ([DocumentId] IS NOT NULL AND [CaseId] IS NULL)"));
+        });
 
         builder.Entity<ArchiveUpload>(entity =>
         {
