@@ -9,7 +9,9 @@ export default function DocumentsPage() {
   const [error, setError] = useState('')
   const [report, setReport] = useState('')
   const [selected, setSelected] = useState<DocumentItem | null>(null)
-  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
   const [note, setNote] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
@@ -22,24 +24,47 @@ export default function DocumentsPage() {
     return () => { active = false }
   }, [])
 
-  async function upload(file: File | undefined) {
-    if (!file) return
+  function selectFiles(files: File[]) {
+    if (busy || files.length === 0) return
+    setError('')
+    setReport('')
+    setPendingFiles(files)
+  }
+
+  async function upload() {
+    if (pendingFiles.length === 0 || busy) return
     setBusy(true); setError(''); setReport('')
+    const failures: File[] = []
+    const messages: string[] = []
+    let uploaded = 0
+    let rejected = 0
     try {
-      if (file.name.toLowerCase().endsWith('.zip')) {
-        const result = await uploadArchive(file, note)
-        setReport(`Загружено: ${result.uploaded.length}. Отклонено: ${result.rejected.length}.` +
-          (result.rejected.length ? ` Причины: ${result.rejected.map(item => `${item.fileName}: ${item.reason}`).join('; ')}` : ''))
-      } else {
-        await uploadDocument(file, note)
+      for (const file of pendingFiles) {
+        try {
+          if (file.name.toLowerCase().endsWith('.zip')) {
+            const result = await uploadArchive(file, note)
+            uploaded += result.uploaded.length
+            rejected += result.rejected.length
+            messages.push(...result.rejected.map(item => item.fileName + ': ' + item.reason))
+          } else {
+            await uploadDocument(file, note)
+            uploaded++
+          }
+        } catch (cause) {
+          failures.push(file)
+          rejected++
+          messages.push(file.name + ': ' + (cause instanceof Error ? cause.message : 'Ошибка загрузки файла.'))
+        }
       }
-      setPendingFile(null)
-      setNote('')
+      setReport('Загружено: ' + uploaded + '. Отклонено: ' + rejected + '.')
+      if (messages.length) setError(messages.join('\n'))
+      setPendingFiles(failures)
+      if (!failures.length) setNote('')
       if (input.current) input.current.value = ''
       setItems(await listDocuments())
-    }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Ошибка загрузки файла.') }
-    finally { setBusy(false) }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Ошибка обновления списка.')
+    } finally { setBusy(false) }
   }
 
   async function remove(item: DocumentItem) {
@@ -57,18 +82,52 @@ export default function DocumentsPage() {
   }
 
   return <>
-    <div className="heading"><div><div className="eyebrow">ФАЙЛЫ И МАТЕРИАЛЫ</div><h1>Файлы</h1><p>Документы, сканы, голосовые записи и ZIP с документами.</p></div><button className="primary" disabled={busy} onClick={() => input.current?.click()}>↑ Загрузить файл</button></div>
-    <input ref={input} className="visually-hidden" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,.mp3,.wav,.m4a,.zip" onChange={event => setPendingFile(event.target.files?.[0] ?? null)} />
-    {pendingFile && (
+    <div className="heading"><div><div className="eyebrow">ФАЙЛЫ И МАТЕРИАЛЫ</div><h1>Файлы</h1><p>Документы, сканы, голосовые записи и ZIP с документами.</p></div></div>
+    <input ref={input} className="visually-hidden" type="file" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,.mp3,.wav,.m4a,.zip" onChange={event => selectFiles(Array.from(event.target.files ?? []))} />
+    <button type="button" className={'document-drop-zone' + (dragging ? ' dragging' : '')}
+      disabled={busy} onClick={() => input.current?.click()}
+      onDragEnter={event => {
+        event.preventDefault()
+        if (!event.dataTransfer.types.includes('Files') || busy) return
+        dragDepth.current++
+        setDragging(true)
+      }}
+      onDragOver={event => {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+      }}
+      onDragLeave={event => {
+        event.preventDefault()
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (!dragDepth.current) setDragging(false)
+      }}
+      onDrop={event => {
+        event.preventDefault()
+        dragDepth.current = 0
+        setDragging(false)
+        selectFiles(Array.from(event.dataTransfer.files))
+      }}>
+      <span className="document-drop-icon" aria-hidden="true">↑</span>
+      <strong>{dragging ? 'Отпустите файлы для выбора' : 'Перетащите файлы сюда'}</strong>
+      <span>или нажмите, чтобы выбрать один или несколько файлов</span>
+      <small>PDF, DOCX, JPEG, PNG, MP3, WAV, M4A, ZIP</small>
+    </button>
+    {pendingFiles.length > 0 && (
       <form className="panel document-upload-note" onSubmit={event => {
         event.preventDefault()
-        if (!busy) void upload(pendingFile)
+        if (!busy) void upload()
       }}>
-        <p>{pendingFile.name}</p>
+        <div><strong>Выбрано файлов: {pendingFiles.length}</strong>
+          <ul className="document-pending-files">{pendingFiles.map((file, index) =>
+            <li key={index}><span>{file.name} ({Math.ceil(file.size / 1024)} КБ)</span>
+              <button type="button" className="outline" disabled={busy} aria-label={'Убрать ' + file.name}
+                onClick={() => setPendingFiles(current => current.filter((_, position) => position !== index))}>Убрать</button>
+            </li>)}</ul>
+        </div>
         <label htmlFor="document-note">Уточнение для ИИ (необязательно)</label>
         <textarea id="document-note" value={note} maxLength={4000} rows={3} disabled={busy}
           onChange={event => setNote(event.target.value)} />
-        <button className="primary" disabled={busy}>Загрузить</button>
+        <button className="primary" disabled={busy}>{busy ? "Загрузка…" : "Загрузить"}</button>
       </form>
     )}
     {error && <div className="document-error" role="alert">{error}</div>}

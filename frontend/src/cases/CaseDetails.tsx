@@ -3,8 +3,8 @@ import { downloadDocument, listDocuments, type DocumentItem } from '../documents
 import { changeCaseDocument, listCaseDocuments, type CourtCase, type CourtCaseStatus } from './api'
 import CaseStatusPanel from './CaseStatusPanel'
 
-export default function CaseDetails({ item, onBack, onFiles, onStatusChange }: {
-  item: CourtCase; onBack: () => void; onFiles: () => void
+export default function CaseDetails({ item, onBack, onFiles, onAnalyze, onStatusChange }: {
+  item: CourtCase; onBack: () => void; onFiles: () => void; onAnalyze: () => void
   onStatusChange: (caseId: string, status: CourtCaseStatus) => void
 }) {
   const [documents, setDocuments] = useState<DocumentItem[]>([])
@@ -53,6 +53,7 @@ export default function CaseDetails({ item, onBack, onFiles, onStatusChange }: {
     <CaseStatusPanel item={item} onStatusChange={onStatusChange} />
     <section className="panel case-documents">
       <h2>Документы дела</h2>
+      <button className="primary" disabled={loading || busy || !documents.length} onClick={onAnalyze}>Анализировать дело</button>
       {error && <p role="alert" className="document-error">{error}</p>}
       {loading ? <p role="status">Загружаем документы…</p> : <>
         {documents.length === 0 && <p>К делу пока не привязаны документы.</p>}
