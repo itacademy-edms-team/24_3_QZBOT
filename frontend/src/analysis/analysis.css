@@ -1,0 +1,14 @@
+.analysis-content { padding: 24px; overflow-wrap: anywhere; }
+.analysis-content select { display: block; width: 100%; margin: 8px 0 18px; padding: 8px; }
+.analysis-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.analysis-history { padding: 0; list-style: none; display: grid; gap: 6px; }
+.analysis-history button { width: 100%; text-align: left; }
+.analysis-history button[aria-pressed="true"] { border-color: #244b75; background: #e9f1f8; }
+.analysis-warning { color: #936319; }
+.analysis-content blockquote { margin: 8px 0 16px; padding: 8px 12px; border-left: 3px solid #aebed0; background: #f5f7fa; }
+.analysis-document { margin: 12px 0; padding: 12px; border: 1px solid #dfe5ec; border-radius: 8px; }
+.analysis-document summary { cursor: pointer; font-weight: 600; }
+.analysis-progress progress { display: block; width: 100%; accent-color: #244b75; height: 16px; }
+.analysis-target-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.analysis-history { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+@media (max-width: 700px) { .analysis-target-fields { grid-template-columns: minmax(0, 1fr); gap: 0; } }
